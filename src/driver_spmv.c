@@ -18,6 +18,15 @@
 
 #define MAX_PATH_LEN 1024
 
+#ifdef ARMPL
+#include "armpl.h"
+#endif
+
+void mult_armpl_csr(armpl_spmat_t armpl_mat, double *x, double *y) {
+    armpl_spmv_exec_d(ARMPL_SPARSE_OPERATION_NOTRANS, 1.0,
+                      armpl_mat, x, 0.0, y);
+}
+
 double vec_norm(int n, double *x)
 {
     double s = 0.0;
@@ -183,6 +192,10 @@ int main(int argc, char *argv[])
             void *matrix;
             void (*mult)(void *, double *, double *);
         
+            #ifdef ARMPL
+	    armpl_spmat_t armpl_mat;
+            #endif
+
             if (strcmp(argv[1], "coo") == 0) {
                 matrix = create_coo(rows, columns, nnz, coo);
                 mult = (void (*)(void *, double *, double *))mult_coo;
@@ -254,6 +267,39 @@ int main(int argc, char *argv[])
             } else if (strcmp(argv[1], "petsc") == 0) {
                 matrix = create_petsc(rows, columns, nnz, coo);
                 mult = (void (*)(void *, double *, double *))mult_petsc;
+            #endif
+            #ifdef ARMPL
+            } else if (strcmp(argv[1], "csr_armpl") == 0) {
+                struct csr * mat_csr = create_csr(rows, columns, nnz, 1, coo);
+		armpl_int_t creation_flags = 0;
+		armpl_status_t info = armpl_spmat_create_csr_d(&armpl_mat, rows, columns, mat_csr->i,
+                               mat_csr->j, mat_csr->A, creation_flags);
+                /* 3a. Supply any pertinent information that is known about the matrix */
+                info = armpl_spmat_hint(armpl_mat, ARMPL_SPARSE_HINT_STRUCTURE,
+                          ARMPL_SPARSE_STRUCTURE_UNSTRUCTURED);
+                if (info!=ARMPL_STATUS_SUCCESS)
+                    printf("ERROR: armpl_spmat_hint returned %d\n", info);
+
+                /* 3b. Supply any hints that are about the SpMV calculations to be performed */
+                info = armpl_spmat_hint(armpl_mat, ARMPL_SPARSE_HINT_SPMV_OPERATION,
+                          ARMPL_SPARSE_OPERATION_NOTRANS);
+                if (info!=ARMPL_STATUS_SUCCESS)
+                    printf("ERROR: armpl_spmat_hint returned %d\n", info);
+
+                info = armpl_spmat_hint(armpl_mat, ARMPL_SPARSE_HINT_SPMV_INVOCATIONS,
+                          ARMPL_SPARSE_INVOCATIONS_MANY);
+                if (info!=ARMPL_STATUS_SUCCESS)
+                    printf("ERROR: armpl_spmat_hint returned %d\n", info);
+
+                /* 4. Call an optimization process that will learn from the hints you
+                   have previously supplied */
+                info = armpl_spmv_optimize(armpl_mat);
+                if (info!=ARMPL_STATUS_SUCCESS)
+                      printf("ERROR: armpl_spmv_optimize returned %d\n", info);
+
+		matrix = armpl_mat;
+		mult = (void (*)(void *, double *, double *))mult_armpl_csr;
+	        free_csr(mat_csr);
             #endif
             } else {
                 printf("Error: Unknown execution mode.\n");
@@ -329,6 +375,13 @@ int main(int argc, char *argv[])
             else if (strcmp(argv[1], "sellp_autovec") == 0)  free_sellp((struct sellp *)matrix);
             else if (strcmp(argv[1], "sellp_highway") == 0)  free_sellp((struct sellp *)matrix);
             else if (strcmp(argv[1], "csr_base") == 0)       free_csr((struct csr *)matrix);
+            #ifdef ARMPL
+	    else if (strcmp(argv[1], "csr_armpl") == 0) {
+	    armpl_status_t info = armpl_spmat_destroy(armpl_mat);
+            if (info!=ARMPL_STATUS_SUCCESS)
+                printf("ERROR: armpl_spmat_destroy returned %d\n", info);
+	    }
+            #endif
 	} else {
 	    printf("  | %s%-30s%s %10d %10d %10d  | %s%.4f%s  %.4e  %8ld | %.4e  ", COLOR_BOLDCYAN, name, COLOR_RESET, rows, columns, nnz, 
 			                                                             COLOR_BOLDYELLOW, 0.0, COLOR_RESET, 0.0, necessary_mem, 0.0);

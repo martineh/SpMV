@@ -34,6 +34,11 @@ ifneq ("$(GO_HIGHWAY_HOME)", "")
     LDFLAGS  += -L$(GO_HIGHWAY_HOME)/build -lhwy
 endif
 
+ifneq ("$(ARMPL_HOME)", "")
+    CFLAGS   += -I$(ARMPL_HOME)/include -DARMPL
+    LDFLAGS  += -L$(ARMPL_HOME)/lib -larmpl
+endif
+
 all: $(TARGET)
 
 $(OBJ_DIR):
