@@ -18,9 +18,9 @@
 
 #define MAX_PATH_LEN 1024
 
-double vec_norm(int n, double *x)
+double vec_norm(int n, float *x)
 {
-    double s = 0.0;
+    float s = 0.0;
     for (int i = 0; i < n; i++) s += x[i] * x[i];
     return sqrt(s);
 }
@@ -174,102 +174,103 @@ int main(int argc, char *argv[])
             }
         
             if (rows != columns) {
-                printf("Matrix is not square\n");
+                printf("Matrix is not square %d != %d\n", rows, columns);
                 return 1;
             }
         
         
             // build sparse matrix
             void *matrix;
-            void (*mult)(void *, double *, double *);
+            void (*mult)(void *, float *, float *);
         
             if (strcmp(argv[1], "coo") == 0) {
                 matrix = create_coo(rows, columns, nnz, coo);
-                mult = (void (*)(void *, double *, double *))mult_coo;
+                mult = (void (*)(void *, float *, float *))mult_coo;
             } else if (strcmp(argv[1], "csr_vec") == 0) {
                 matrix = create_csr(rows, columns, nnz, _BLOCK, coo);
-                mult = (void (*)(void *, double *, double *))mult_csr;
+                mult = (void (*)(void *, float *, float *))mult_csr;
             } else if (strcmp(argv[1], "csr_base") == 0) {
                 matrix = create_csr(rows, columns, nnz, 1, coo);
-                mult = (void (*)(void *, double *, double *))mult_csr_base;
-            } else if (strcmp(argv[1], "csr_autovec") == 0) {
-                matrix = create_csr(rows, columns, nnz, 1, coo);
-                mult = (void (*)(void *, double *, double *))mult_csr_autovec;
-            } else if (strcmp(argv[1], "csr_highway") == 0) {
-                #ifdef GO_HIGHWAY
-                matrix = create_csr(rows, columns, nnz, _BLOCK, coo);
-                mult = (void (*)(void *, double *, double *))mult_csr_highway;
-                #else
-		printf("ERROR: Compiled without suppor for Google Highway.\n");
-		exit(-1);
-                #endif
-            } else if (strcmp(argv[1], "sellp_vec") == 0) {
-                struct csr * mat_csr = create_csr(rows, columns, nnz, 1, coo);
-                matrix = create_sellp(rows, columns, nnz, mat_csr->i, mat_csr->j, mat_csr->A);
-	        free_csr(mat_csr);
-                mult   = (void (*)(void *, double *, double *))mult_sellp;
-            } else if (strcmp(argv[1], "sellp_autovec") == 0) {
-                struct csr * mat_csr = create_csr(rows, columns, nnz, 1, coo);
-                matrix = create_sellp(rows, columns, nnz, mat_csr->i, mat_csr->j, mat_csr->A);
-	        free_csr(mat_csr);
-                mult   = (void (*)(void *, double *, double *))mult_sellp_autovec;
-            } else if (strcmp(argv[1], "sellp_highway") == 0) {
-                #ifdef GO_HIGHWAY
-                struct csr * mat_csr = create_csr(rows, columns, nnz, 1, coo);
-                matrix = create_sellp(rows, columns, nnz, mat_csr->i, mat_csr->j, mat_csr->A);
-	        free_csr(mat_csr);
-                mult   = (void (*)(void *, double *, double *))mult_sellp_highway; 
-                #else
-		printf("ERROR: SELLP for Google Highway not implemented\n");
-		exit(-1);
-		#endif
-            } else if (strcmp(argv[1], "acsr") == 0) {
-                struct csr * mat_csr = create_csr_pad(rows, columns, nnz, coo);
-	        matrix = create_acsr(rows, columns, nnz, mat_csr->A, mat_csr->j, mat_csr->i);
-                mult = (void (*)(void *, double *, double *))mult_acsr;
-            } else if (strcmp(argv[1], "csr_merge") == 0) {
-                matrix = create_csr_merge(rows, columns, nnz, coo);
-                mult = (void (*)(void *, double *, double *))mult_csr_merge;
-            } else if (strcmp(argv[1], "csr_bal") == 0) {
-                matrix = create_csr_bal(rows, columns, nnz, coo);
-                mult = (void (*)(void *, double *, double *))mult_csr_bal;
-            } else if (strcmp(argv[1], "ell") == 0) {
-                matrix = create_ell(rows, columns, nnz, coo);
-                mult = (void (*)(void *, double *, double *))mult_ell;
-            } else if (strcmp(argv[1], "sell") == 0) {
-                #ifdef INDEX64
-                struct csr_epi *csr_matrix = create_csr_epi(rows, columns, nnz, coo);
-                #else
-                struct csr *csr_matrix = create_csr(rows, columns, nnz, 1, coo);
-                #endif
-                free(coo); // free some memory before building SELL
-                matrix = create_sell(csr_matrix);
-                mult = mult_sell;
-            #ifdef MKL
-            } else if (strcmp(argv[1], "csr_mkl") == 0) {
-                matrix = create_csr_mkl(rows, columns, nnz, coo);
-                mult = (void (*)(void *, double *, double *))mult_csr_mkl;
-            #endif
-            #ifdef PETSC
-            } else if (strcmp(argv[1], "petsc") == 0) {
-                matrix = create_petsc(rows, columns, nnz, coo);
-                mult = (void (*)(void *, double *, double *))mult_petsc;
-            #endif
+                mult = (void (*)(void *, float *, float *))mult_csr_base;
+            //} else if (strcmp(argv[1], "csr_autovec") == 0) {
+                //matrix = create_csr(rows, columns, nnz, 1, coo);
+                //mult = (void (*)(void *, double *, double *))mult_csr_autovec;
+            //} else if (strcmp(argv[1], "csr_highway") == 0) {
+                //#ifdef GO_HIGHWAY
+                //matrix = create_csr(rows, columns, nnz, _BLOCK, coo);
+                //mult = (void (*)(void *, double *, double *))mult_csr_highway;
+                //#else
+		//printf("ERROR: Compiled without suppor for Google Highway.\n");
+		//exit(-1);
+                //#endif
+            //} else if (strcmp(argv[1], "sellp_vec") == 0) {
+                //struct csr * mat_csr = create_csr(rows, columns, nnz, 1, coo);
+                //matrix = create_sellp(rows, columns, nnz, mat_csr->i, mat_csr->j, mat_csr->A);
+	        //free_csr(mat_csr);
+                //mult   = (void (*)(void *, double *, double *))mult_sellp;
+            //} else if (strcmp(argv[1], "sellp_autovec") == 0) {
+                //struct csr * mat_csr = create_csr(rows, columns, nnz, 1, coo);
+                //matrix = create_sellp(rows, columns, nnz, mat_csr->i, mat_csr->j, mat_csr->A);
+	        //free_csr(mat_csr);
+                //mult   = (void (*)(void *, double *, double *))mult_sellp_autovec;
+            //} else if (strcmp(argv[1], "sellp_highway") == 0) {
+                //#ifdef GO_HIGHWAY
+                //struct csr * mat_csr = create_csr(rows, columns, nnz, 1, coo);
+                //matrix = create_sellp(rows, columns, nnz, mat_csr->i, mat_csr->j, mat_csr->A);
+	        //free_csr(mat_csr);
+                //mult   = (void (*)(void *, double *, double *))mult_sellp_highway; 
+                //#else
+		//printf("ERROR: SELLP for Google Highway not implemented\n");
+		//exit(-1);
+		//#endif
+            //} else if (strcmp(argv[1], "acsr") == 0) {
+                //struct csr * mat_csr = create_csr_pad(rows, columns, nnz, coo);
+	        //matrix = create_acsr(rows, columns, nnz, mat_csr->A, mat_csr->j, mat_csr->i);
+                //mult = (void (*)(void *, double *, double *))mult_acsr;
+            //} else if (strcmp(argv[1], "csr_merge") == 0) {
+                //matrix = create_csr_merge(rows, columns, nnz, coo);
+                //mult = (void (*)(void *, double *, double *))mult_csr_merge;
+            //} else if (strcmp(argv[1], "csr_bal") == 0) {
+                //matrix = create_csr_bal(rows, columns, nnz, coo);
+                //mult = (void (*)(void *, double *, double *))mult_csr_bal;
+            //} else if (strcmp(argv[1], "ell") == 0) {
+                //matrix = create_ell(rows, columns, nnz, coo);
+                //mult = (void (*)(void *, double *, double *))mult_ell;
+            //} else if (strcmp(argv[1], "sell") == 0) {
+                //#ifdef INDEX64
+                //struct csr_epi *csr_matrix = create_csr_epi(rows, columns, nnz, coo);
+                //#else
+                //struct csr *csr_matrix = create_csr(rows, columns, nnz, 1, coo);
+                //#endif
+                //free(coo); // free some memory before building SELL
+                //matrix = create_sell(csr_matrix);
+                //mult = mult_sell;
+            //#ifdef MKL
+            //} else if (strcmp(argv[1], "csr_mkl") == 0) {
+                //matrix = create_csr_mkl(rows, columns, nnz, coo);
+                //mult = (void (*)(void *, double *, double *))mult_csr_mkl;
+            //#endif
+            //#ifdef PETSC
+            //} else if (strcmp(argv[1], "petsc") == 0) {
+                //matrix = create_petsc(rows, columns, nnz, coo);
+                //mult = (void (*)(void *, double *, double *))mult_petsc;
+            //#endif
             } else {
                 printf("Error: Unknown execution mode.\n");
                 exit(-1);
             }
             
-            double *x     = SPMV_ALLOC(double, columns);
-            double *y     = SPMV_ALLOC(double, rows + 64);
-            double *y_ref = SPMV_ALLOC(double, rows);
+            float *x    = SPMV_ALLOC(float, columns);
+            float *y     = SPMV_ALLOC(float, rows + 64);
+            float *y_ref = SPMV_ALLOC(float, rows);
         
             for (int i = 0; i < columns; i++) { 
-		    x[i] = ((double) rand()) / RAND_MAX;
-		    y[i] = ((double) rand()) / RAND_MAX;
+		    x[i] = ((float) rand()) / RAND_MAX;
+		    y[i] = ((float) rand()) / RAND_MAX;
 	    }
 
             double norm = vec_norm(columns, x);
+
             for (int i = 0; i < columns; i++) x[i] /= norm;
             mult_mtx(rows, columns, nnz, coo, x, y_ref);
         
@@ -279,7 +280,7 @@ int main(int argc, char *argv[])
            double nrm   = 0.0;
 
            for (int i = 0; i < rows; i++) {
-               double tmp = y_ref[i];
+               float tmp = y_ref[i];
                nrm       += tmp *tmp;
                tmp        = fabs(y[i] - y_ref[i]);
                error     += tmp * tmp;

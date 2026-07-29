@@ -19,8 +19,8 @@ void *create_sell(struct csr * csr)
 #endif
 
     // Convert CSR to sell-c-sigma
-    sellcs_create_matrix_from_CSR_rd(csr->rows, csr->columns, csr->i,
-        (const index_t*)csr->j, csr->A, 0, 0, sellcs_matrix);
+    //sellcs_create_matrix_from_CSR_rd(csr->rows, csr->columns, csr->i,
+        //(const index_t*)csr->j, csr->A, 0, 0, sellcs_matrix);
 
 #if defined(EPI) && defined(INDEX64)
     for (int k = 0; k < csr->nnz; k++) csr->j[k] *= 8;

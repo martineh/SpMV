@@ -9,7 +9,7 @@ else ifeq ($(SIMD), NEON)
 else ifeq ($(SIMD), RVV1_M2_256)
     CFLAGS=-march=rv64gcv_zfh 
 else ifeq ($(SIMD), SVE_128)
-    CFLAGS=-march=armv8-a+sve
+    CFLAGS=-march=armv8-a+sve+bf16
 else ifeq ($(SIMD), SVE_256)
     CFLAGS=-march=armv8-a+sve2
 else

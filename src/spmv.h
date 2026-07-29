@@ -5,6 +5,11 @@
 
 #include <omp.h>
 
+#if defined(SVE_128) | defined(SVE_256)
+  #include <arm_sve.h>
+  #include <arm_bf16.h>
+#endif
+
 #ifdef SVE_128
   #define _BLOCK 2
   #define ALIGN_BYTES 64
@@ -23,7 +28,7 @@
 #endif
 
 
-struct mtx { int i; int j; double a; };
+struct mtx { int i; int j; bfloat16_t a; };
 
 void load_mtx(const char *fname, int *rows, int *columns, int *nnz, struct mtx **coo);
 void load_bin(const char *fname, int *rows, int *columns, int *nnz, struct mtx **coo);
@@ -32,7 +37,7 @@ void create_band(int rows, int width, int *nnz, struct mtx **coo);
 void create_arrow(int rows, int width, int *nnz, struct mtx **coo);
 int by_row_mtx(const struct mtx *a, const struct mtx *b);
 void sort_mtx(int nnz, struct mtx *coo, int (*compar)(const struct mtx *, const struct mtx *));
-void mult_mtx(int rows, int columns, int nnz, struct mtx *coo, double *x, double *y);
+void mult_mtx(int rows, int columns, int nnz, struct mtx *coo, float *x, float *y);
 void spy_mtx(int rows, int columns, int nnz, struct mtx *coo);
 void print_mtx(int nnz, struct mtx *coo);
 
@@ -43,16 +48,17 @@ struct csr {
     long memusage;
     int *i;
     int *j;
-    double *A;
+    bfloat16_t *A;
 };
 
 struct csr *create_csr_pad(int rows, int columns, int nnz, struct mtx *mtx);
 struct csr *create_csr(int rows, int columns, int nnz, int alignment, struct mtx *mtx);
 void free_csr(struct csr *csr);
-void mult_csr(struct csr *csr, double *x, double *y);
-void mult_csr_base(struct csr *csr, double *x, double *y);
-void mult_mv_csr(struct csr *csr, int n, double *x, double *y);
-void mult_csr_autovec(struct csr *csr, double *x, double *y);
+
+void mult_csr(struct csr *csr, float *x, float *y);
+void mult_csr_base(struct csr *csr, float *x, float *y);
+void mult_mv_csr(struct csr *csr, int n, float *x, float *y);
+void mult_csr_autovec(struct csr *csr, float *x, float *y);
 
 struct csr *create_csr_numa(int rows, int columns, int nnz, struct mtx *coo);
 void mult_csr_numa(struct csr *csr, double *x, double *y);
@@ -185,7 +191,7 @@ struct coo {
     long memusage;
     int *i;
     int *j;
-    double *A;
+    bfloat16_t *A;
 };
 
 struct coo *create_coo(int rows, int columns, int nnz, struct mtx *coo);

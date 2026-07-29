@@ -2,6 +2,7 @@
 
 void mult_csr_numa(struct csr *csr, double *x, double *y)
 {
+	/*
     #pragma omp parallel for schedule(static)
     for (int k = 0; k < csr->rows; k++) {
         double s = 0.0;
@@ -20,10 +21,12 @@ void mult_csr_numa(struct csr *csr, double *x, double *y)
 #endif
         y[k] = s;
     }
+    */
 }
 
 struct csr *create_csr_numa(int rows, int columns, int nnz, struct mtx *mtx)
 {
+	/*
     struct csr *csr = SPMV_ALLOC(struct csr, 1);
     csr->rows = rows;
     csr->columns = columns;
@@ -55,4 +58,5 @@ struct csr *create_csr_numa(int rows, int columns, int nnz, struct mtx *mtx)
     free(i);
 
     return csr;
+    */
 }

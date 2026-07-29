@@ -1,10 +1,11 @@
 #include "spmv.h"
 #include <sys/prctl.h>
 
-void mult_csr_base(struct csr *csr, double *x, double *y)
+
+void mult_csr_base(struct csr *csr, float *x, float *y)
 {
     for (int k = 0; k < csr->rows; k++) {
-        double s = 0.0;
+        float s = 0.0;
         for (int l = csr->i[k]; l < csr->i[k + 1]; l++) {
             s += x[csr->j[l]] * csr->A[l];
         }
@@ -12,10 +13,10 @@ void mult_csr_base(struct csr *csr, double *x, double *y)
     }
 }
 
-void mult_csr_autovec(struct csr *csr, double *x, double *y)
+void mult_csr_autovec(struct csr *csr, float *x, float *y)
 {
     for (int k = 0; k < csr->rows; k++) {
-        double s = 0.0;
+        float s = 0.0;
         #pragma omp simd
         for (int l = csr->i[k]; l < csr->i[k + 1]; l++) {
             s += x[csr->j[l]] * csr->A[l];
@@ -94,25 +95,80 @@ void mult_csr(struct csr *csr, double *x, double *y)
 }
 
 #elif defined(SVE_128) | defined(SVE_256)
-
 #include <arm_sve.h>
+#include <arm_bf16.h>
 
 
-void mult_csr(struct csr *csr, double *x, double *y)
+void mult_csr(struct csr *csr, float *x, float *y)
 {
-    const svbool_t true_vec = svptrue_b64();
-    const svfloat64_t zeros = svdup_n_f64(0);
+
+	    //for (int k = 0; k < csr->rows; k++) {
+        //float s = 0.0;
+        //for (int l = csr->i[k]; l < csr->i[k + 1]; l++) {
+            //s += x[csr->j[l]] * csr->A[l];
+        //}
+        //y[k] = s;
+    //}
+    const svbool_t true_vec = svptrue_b32();
+    const svfloat32_t zeros = svdup_n_f32(0);
+    
+    svbool_t pgbf16 = svptrue_b64();
+    svbool_t pgfp32 = svptrue_b32();
+
+	    svfloat32_t vfp32_lo, vfp32_hi;
+    int k;
+    float s;
     for (int row = 0; row < csr->rows; ++row) {
-        svfloat64_t sum = zeros;
-        for (int k = csr->i[row]; k < csr->i[row + 1]; k+=svcntd()) {
-            svbool_t pg            = svwhilelt_b64(k, csr->i[row + 1]);
-            svfloat64_t val        = svld1(pg, &csr->A[k]);
-            svint64_t col          = svld1sw_s64(pg, &csr->j[k]);
-            svfloat64_t b_vals_vec = svld1_gather_index(pg, x, col);
-            sum                    = svmla_m(pg, sum, val, b_vals_vec);
-        }
-        y[row] = svaddv(true_vec, sum);
+        svfloat32_t sum = zeros;
+
+	if (csr->i[row + 1] - csr->i[row] >= 8) {
+            for (k = csr->i[row]; k < csr->i[row + 1] - 7; k += 8) {
+	        //          *-* BF16 Manipulation *-*
+                svbfloat16_t vbf16 = svld1(pgbf16, &csr->A[k]); //Load 8 bf16 (vlen=128 bits)
+    
+	        svuint16_t    vu16 = svreinterpret_u16_bf16(vbf16);
+                svuint32_t u32_lo  = svunpklo_u32(vu16);
+                svuint32_t u32_hi  = svunpkhi_u32(vu16);
+    
+                svfloat32_t vfp32_lo = svreinterpret_f32_u32(u32_lo);
+                svfloat32_t vfp32_hi = svreinterpret_f32_u32(u32_hi);
+	        //          *-* ----------------- *-*  
+    
+	        svint32_t col_lo = svld1_s32(pgfp32, &csr->j[k]);
+	        svint32_t col_hi = svld1_s32(pgfp32, &csr->j[k+4]);
+    //
+                svfloat32_t bv_lo = svld1_gather_index(pgfp32, x, col_lo);
+                svfloat32_t bv_hi = svld1_gather_index(pgfp32, x, col_hi);
+    //
+                sum  = svmla_m(pgfp32, sum, vfp32_lo, bv_lo);
+                sum  = svmla_m(pgfp32, sum, vfp32_hi, bv_hi);
+	        //
+    
+    
+		    //s += x[csr->j[k+0]] * csr->A[k+0];
+		    //s += x[csr->j[k+1]] * csr->A[k+1];
+		    //s += x[csr->j[k+2]] * csr->A[k+2];
+		    //s += x[csr->j[k+3]] * csr->A[k+3];
+		    //s += x[csr->j[k+4]] * csr->A[k+4];
+		    //s += x[csr->j[k+5]] * csr->A[k+5];
+		    //s += x[csr->j[k+6]] * csr->A[k+6];
+		    //s += x[csr->j[k+7]] * csr->A[k+7];
+            }
+    
+            s = svaddv(true_vec, sum);
+            for (k = csr->i[row]; k < csr->i[row + 1]; k++) {
+                 s += x[csr->j[k]] * csr->A[k];
+            }
+	} else {
+	  //s = 0.0;
+          for (k = csr->i[row]; k < csr->i[row + 1]; k++) {
+              s += x[csr->j[k]] * csr->A[k];
+          }
+	}
+
+        y[row] = s;
     }
+
 }
 
 #elif AVX2
@@ -175,7 +231,9 @@ struct csr *create_csr(int rows, int columns, int nnz, int alignment, struct mtx
 
     csr->i = SPMV_ALLOC(int, rows + 1);
     csr->j = SPMV_ALLOC(int, p);
-    csr->A = SPMV_ALLOC(double, p);
+    //csr->A = SPMV_ALLOC(double, p);
+    csr->A = SPMV_ALLOC(bfloat16_t, p);
+
     csr->memusage = sizeof(int) * (rows + 1) + (sizeof(int) + sizeof(double)) * p;
 
     csr->i[0] = 0;

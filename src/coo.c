@@ -21,7 +21,7 @@ struct coo *create_coo(int rows, int columns, int nnz, struct mtx *mtx)
     coo->nnz = nnz;
     coo->i = SPMV_ALLOC(int, nnz);
     coo->j = SPMV_ALLOC(int, nnz);
-    coo->A = SPMV_ALLOC(double, nnz);
+    coo->A = SPMV_ALLOC(bfloat16_t, nnz);
     coo->memusage = (2 * sizeof(int) + sizeof(double)) * nnz;
 
     sort_mtx(nnz, mtx, by_row_mtx);

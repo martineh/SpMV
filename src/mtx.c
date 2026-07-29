@@ -85,6 +85,7 @@ void load_mtx(const char *fname, int *rows, int *columns, int *nnz, struct mtx *
         exit(1);
     }
 
+
     bool symmetric = strcmp(symmetry, "general") != 0;
     struct mtx *coo;
     if (symmetric) {
@@ -103,7 +104,10 @@ void load_mtx(const char *fname, int *rows, int *columns, int *nnz, struct mtx *
     }
     bool pattern = strcmp(type, "pattern") == 0;
     int k = 0;
+    
     double real = 1.0;
+    //bfloat16_t real = (bfloat16_t)r;
+
     for (int l = 0; l < nz; l++) {
         if (pattern) {
             if (fscanf(f, "%d %d\n", &coo[k].i, &coo[k].j) != 2) {
@@ -123,7 +127,7 @@ void load_mtx(const char *fname, int *rows, int *columns, int *nnz, struct mtx *
         }
         coo[k].i--;
         coo[k].j--;
-        coo[k].a = real;
+        coo[k].a = (bfloat16_t)real;
         if (symmetric && coo[k].i != coo[k].j) {
             coo[k + 1].i = coo[k].j;
             coo[k + 1].j = coo[k].i;
@@ -155,6 +159,7 @@ void load_bin(const char *fname, int *rows, int *columns, int *nnz, struct mtx *
         fprintf(stderr, "Error reading file: %s\n", fname);
         exit(1);
     }
+    printf("n=%d\n", n);
     if (fread(&nz, sizeof(long), 1, f) != 1) {
         fprintf(stderr, "Error reading file: %s\n", fname);
         exit(1);
@@ -196,7 +201,7 @@ void load_bin(const char *fname, int *rows, int *columns, int *nnz, struct mtx *
 
             coo[k].i = i;
             coo[k].j = j;
-            coo[k].a = x;
+            coo[k].a = (bfloat16_t)x;
         }
     }
 
@@ -267,7 +272,7 @@ void spy_mtx(int rows, int columns, int nnz, struct mtx *coo)
     free(s);
 }
 
-void mult_mtx(int rows, int columns, int nnz, struct mtx *coo, double *x, double *y)
+void mult_mtx(int rows, int columns, int nnz, struct mtx *coo, float *x, float *y)
 {
     for (int i = 0; i < rows; i++) y[i] = 0.0;
     for (int k = 0; k < nnz; k++) {
@@ -294,7 +299,8 @@ void create_band(int n, int width, int *nnz, struct mtx **coo)
         int m = i + width;
         if (m > n) m = n;
         for (; j < m; j++) {
-            a[k].a = (double)rand() / RAND_MAX;
+            float av = (float)rand() / RAND_MAX;
+            a[k].a = (bfloat16_t)av;
             a[k].i = i;
             a[k].j = j;
             k++;
@@ -323,7 +329,8 @@ void create_arrow(int n, int width, int *nnz, struct mtx **coo)
     int k = 0;
     for (int i = 0; i < width; i++) {
         for (int j = 0; j < n; j++) {
-            a[k].a = (double)rand() / RAND_MAX;
+            float av = (float)rand() / RAND_MAX;
+            a[k].a = (bfloat16_t)av;
             a[k].i = i;
             a[k].j = j;
             k++;
@@ -331,7 +338,8 @@ void create_arrow(int n, int width, int *nnz, struct mtx **coo)
     }
     for (int i = width; i < n; i++) {
         for (int j = 0; j < width; j++) {
-            a[k].a = (double)rand() / RAND_MAX;
+            float av = (float)rand() / RAND_MAX;
+            a[k].a = (bfloat16_t)av;
             a[k].i = i;
             a[k].j = j;
             k++;
@@ -341,7 +349,8 @@ void create_arrow(int n, int width, int *nnz, struct mtx **coo)
         int m = i + width;
         if (m > n) m = n;
         for (; j < m; j++) {
-            a[k].a = (double)rand() / RAND_MAX;
+            float av = (float)rand() / RAND_MAX;
+            a[k].a = (bfloat16_t)av;
             a[k].i = i;
             a[k].j = j;
             k++;
