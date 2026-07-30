@@ -122,45 +122,43 @@ void mult_csr(struct csr *csr, float *x, float *y)
         svfloat32_t sum = zeros;
 
 	if (csr->i[row + 1] - csr->i[row] >= 8) {
+	    s = 0.0;
             for (k = csr->i[row]; k < csr->i[row + 1] - 7; k += 8) {
+		
 	        //          *-* BF16 Manipulation *-*
-                svbfloat16_t vbf16 = svld1(pgbf16, &csr->A[k]); //Load 8 bf16 (vlen=128 bits)
+                //svbfloat16_t vbf16 = svld1(pgbf16, &csr->A[k]); //Load 8 bf16 (vlen=128 bits)
     
-	        svuint16_t    vu16 = svreinterpret_u16_bf16(vbf16);
-                svuint32_t u32_lo  = svunpklo_u32(vu16);
-                svuint32_t u32_hi  = svunpkhi_u32(vu16);
+	        //svuint16_t    vu16 = svreinterpret_u16_bf16(vbf16);
+                //svuint32_t u32_lo  = svunpklo_u32(vu16);
+                //svuint32_t u32_hi  = svunpkhi_u32(vu16);
     
-                svfloat32_t vfp32_lo = svreinterpret_f32_u32(u32_lo);
-                svfloat32_t vfp32_hi = svreinterpret_f32_u32(u32_hi);
+                //svfloat32_t vfp32_lo = svreinterpret_f32_u32(u32_lo);
+                //svfloat32_t vfp32_hi = svreinterpret_f32_u32(u32_hi);
 	        //          *-* ----------------- *-*  
     
-	        svint32_t col_lo = svld1_s32(pgfp32, &csr->j[k]);
-	        svint32_t col_hi = svld1_s32(pgfp32, &csr->j[k+4]);
-    //
-                svfloat32_t bv_lo = svld1_gather_index(pgfp32, x, col_lo);
-                svfloat32_t bv_hi = svld1_gather_index(pgfp32, x, col_hi);
-    //
-                sum  = svmla_m(pgfp32, sum, vfp32_lo, bv_lo);
-                sum  = svmla_m(pgfp32, sum, vfp32_hi, bv_hi);
-	        //
-    
-    
-		    //s += x[csr->j[k+0]] * csr->A[k+0];
-		    //s += x[csr->j[k+1]] * csr->A[k+1];
-		    //s += x[csr->j[k+2]] * csr->A[k+2];
-		    //s += x[csr->j[k+3]] * csr->A[k+3];
-		    //s += x[csr->j[k+4]] * csr->A[k+4];
-		    //s += x[csr->j[k+5]] * csr->A[k+5];
-		    //s += x[csr->j[k+6]] * csr->A[k+6];
-		    //s += x[csr->j[k+7]] * csr->A[k+7];
+	        //svint32_t col_lo = svld1_s32(pgfp32, &csr->j[k]);
+	        //svint32_t col_hi = svld1_s32(pgfp32, &csr->j[k+4]);
+                //svfloat32_t bv_lo = svld1_gather_index(pgfp32, x, col_lo);
+                //svfloat32_t bv_hi = svld1_gather_index(pgfp32, x, col_hi);
+                //sum  = svmla_m(pgfp32, sum, vfp32_lo, bv_lo);
+                //sum  = svmla_m(pgfp32, sum, vfp32_hi, bv_hi);
+                
+		    s += x[csr->j[k+0]] * csr->A[k+0];
+		    s += x[csr->j[k+1]] * csr->A[k+1];
+		    s += x[csr->j[k+2]] * csr->A[k+2];
+		    s += x[csr->j[k+3]] * csr->A[k+3];
+		    s += x[csr->j[k+4]] * csr->A[k+4];
+		    s += x[csr->j[k+5]] * csr->A[k+5];
+		    s += x[csr->j[k+6]] * csr->A[k+6];
+		    s += x[csr->j[k+7]] * csr->A[k+7];
             }
     
-            s = svaddv(true_vec, sum);
-            for (k = csr->i[row]; k < csr->i[row + 1]; k++) {
+            //s = svaddv(true_vec, sum);
+            for (; k < csr->i[row + 1]; k++) {
                  s += x[csr->j[k]] * csr->A[k];
             }
 	} else {
-	  //s = 0.0;
+	  s = 0.0;
           for (k = csr->i[row]; k < csr->i[row + 1]; k++) {
               s += x[csr->j[k]] * csr->A[k];
           }
