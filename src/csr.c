@@ -1,6 +1,17 @@
 #include "spmv.h"
 #include <sys/prctl.h>
 
+void mult_csr_base_mix(struct csr *csr, float *x, double *y)
+{
+    for (int k = 0; k < csr->rows; k++) {
+        double s = 0.0;
+        for (int l = csr->i[k]; l < csr->i[k + 1]; l++) {
+            s += x[csr->j[l]] * csr->A_mix[l];
+        }
+        y[k] = s;
+    }
+}
+
 void mult_csr_base(struct csr *csr, double *x, double *y)
 {
     for (int k = 0; k < csr->rows; k++) {
@@ -175,14 +186,24 @@ struct csr *create_csr(int rows, int columns, int nnz, int alignment, struct mtx
 
     csr->i = SPMV_ALLOC(int, rows + 1);
     csr->j = SPMV_ALLOC(int, p);
+    
+    #ifdef MIX
+    csr->A_mix = SPMV_ALLOC(float, p);
+    #else
     csr->A = SPMV_ALLOC(double, p);
+    #endif
+
     csr->memusage = sizeof(int) * (rows + 1) + (sizeof(int) + sizeof(double)) * p;
 
     csr->i[0] = 0;
     for (int p = 0, l = 0, k = 0; k < rows; k++) {
         while (l < nnz && mtx[l].i == k) {
             csr->j[p] = mtx[l].j;
+            #ifdef MIX
+            csr->A_mix[p] = mtx[l].a;
+            #else
             csr->A[p] = mtx[l].a;
+            #endif
             p++; l++;
         }
         if (alignment != 1) {
@@ -190,7 +211,11 @@ struct csr *create_csr(int rows, int columns, int nnz, int alignment, struct mtx
             if (e != 0) {
                 for (int i = 0; i < alignment - e; i++) {
                     csr->j[p] = 0;
+                    #ifdef MIX
+                    csr->A_mix[p] = 0;
+                    #else
                     csr->A[p] = 0;
+                    #endif
                     p++;
                 }
             }
@@ -205,6 +230,10 @@ struct csr *create_csr(int rows, int columns, int nnz, int alignment, struct mtx
 void free_csr(struct csr *csr) {
     SPMV_FREE(csr->i);
     SPMV_FREE(csr->j);
+    #ifdef MIX
+    SPMV_FREE(csr->A_mix);
+    #else
     SPMV_FREE(csr->A);
+    #endif
     SPMV_FREE(csr);
 }

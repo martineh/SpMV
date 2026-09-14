@@ -18,8 +18,7 @@
 
 #define MAX_PATH_LEN 1024
 
-double vec_norm(int n, double *x)
-{
+double vec_norm(int n, double *x) {
     double s = 0.0;
     for (int i = 0; i < n; i++) s += x[i] * x[i];
     return sqrt(s);
@@ -178,9 +177,11 @@ int main(int argc, char *argv[])
                 return 1;
             }
         
-        
+       
             // build sparse matrix
             void *matrix;
+
+            #ifndef MIX 
             void (*mult)(void *, double *, double *);
         
             if (strcmp(argv[1], "coo") == 0) {
@@ -259,21 +260,42 @@ int main(int argc, char *argv[])
                 printf("Error: Unknown execution mode.\n");
                 exit(-1);
             }
+            #else 
+            void (*mult)(void *, float *, double *);
+            if (strcmp(argv[1], "csr_base") == 0) {
+                matrix = create_csr(rows, columns, nnz, 1, coo);
+                mult = (void (*)(void *, float *, double *))mult_csr_base_mix;
+            } else if (strcmp(argv[1], "csr_vec") == 0) {
+		//TODO
+		printf("Not implemented\n");
+		exit(-1);
+            } else {
+                printf("Error: Unknown execution mode.\n");
+                exit(-1);
+            }
+            #endif
             
             double *x     = SPMV_ALLOC(double, columns);
+            float  *x_mix = SPMV_ALLOC(float, columns);
+
             double *y     = SPMV_ALLOC(double, rows + 64);
             double *y_ref = SPMV_ALLOC(double, rows);
         
             for (int i = 0; i < columns; i++) { 
-		    x[i] = ((double) rand()) / RAND_MAX;
-		    y[i] = ((double) rand()) / RAND_MAX;
+		    x[i]     = ((double) rand()) / RAND_MAX;
+		    x_mix[i] = x[i];
+		    y[i]     = ((double) rand()) / RAND_MAX;
 	    }
 
-            double norm = vec_norm(columns, x);
-            for (int i = 0; i < columns; i++) x[i] /= norm;
+            //double norm = vec_norm(columns, x);
+            //for (int i = 0; i < columns; i++) x[i] /= norm;
             mult_mtx(rows, columns, nnz, coo, x, y_ref);
         
+            #ifdef MIX
+            mult(matrix, x_mix, y);
+            #else
             mult(matrix, x, y);
+            #endif
       
            double error = 0.0;
            double nrm   = 0.0;
@@ -295,11 +317,15 @@ int main(int argc, char *argv[])
             for (;;) {
                 it++;
                 double t1 = get_time();
-                mult(matrix, x, y);
+                #ifdef MIX
+                mult(matrix, x_mix, y);
+                #else
+		mult(matrix, x, y);
+                #endif
                 double t2 = get_time();
                 time_spmv += t2 - t1;
-                norm = vec_norm(columns, y);
-                for (int i = 0; i < columns; i++) x[i] = y[i] / norm;
+                //norm = vec_norm(columns, y);
+                //for (int i = 0; i < columns; i++) x[i] = y[i] / norm;
                 int stop = t2 > 2 + t0 && it >= 10;
                 if (stop) break;
             }
@@ -310,7 +336,7 @@ int main(int argc, char *argv[])
 
 	    printf("  | %s%-30s%s %10d %10d %10d  | %s%.4f%s  %.4e  %8ld | %.4e  ", COLOR_BOLDCYAN, name, COLOR_RESET, rows, columns, nnz, 
 			                                                            COLOR_BOLDYELLOW, GFlops, COLOR_RESET, ftime, necessary_mem, error);
-	    if (error < 1E-10) printf("  %sOK%s   |\n", COLOR_BOLDGREEN, COLOR_RESET);	
+	    if (error < 1E-6) printf("  %sOK%s   |\n", COLOR_BOLDGREEN, COLOR_RESET);	
 	    else               printf("  %sERR%s  |\n", COLOR_BOLDRED, COLOR_RESET);	
     
 	    fprintf(outfd, "%s;%s;%d;%d;%d;%.5e;%.5e\n", argv[1], name, rows, columns, nnz, GFlops, ftime);

@@ -36,23 +36,23 @@ void mult_mtx(int rows, int columns, int nnz, struct mtx *coo, double *x, double
 void spy_mtx(int rows, int columns, int nnz, struct mtx *coo);
 void print_mtx(int nnz, struct mtx *coo);
 
-// CSR matrix
-
 struct csr {
     int rows, columns, nnz;
     long memusage;
     int *i;
     int *j;
     double *A;
+    float  *A_mix;
 };
 
 struct csr *create_csr_pad(int rows, int columns, int nnz, struct mtx *mtx);
 struct csr *create_csr(int rows, int columns, int nnz, int alignment, struct mtx *mtx);
 void free_csr(struct csr *csr);
 void mult_csr(struct csr *csr, double *x, double *y);
-void mult_csr_base(struct csr *csr, double *x, double *y);
 void mult_mv_csr(struct csr *csr, int n, double *x, double *y);
 void mult_csr_autovec(struct csr *csr, double *x, double *y);
+void mult_csr_base(struct csr *csr, double *x, double *y);
+void mult_csr_base_mix(struct csr *csr, float *x, double *y);
 
 struct csr *create_csr_numa(int rows, int columns, int nnz, struct mtx *coo);
 void mult_csr_numa(struct csr *csr, double *x, double *y);

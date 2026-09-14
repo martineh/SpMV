@@ -22,7 +22,7 @@ ifeq ($(NO_AUTOVEC), ON)
 endif
 
 
-CFLAGS += -Wall -O3 -fopenmp -D$(SIMD)
+CFLAGS += -Wall -O3 -fopenmp -D$(SIMD) -D$(MIXED)
 LDFLAGS = -lm -fopenmp
 
 TARGET  = build/spmv
