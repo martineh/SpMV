@@ -40,17 +40,19 @@ void mult_csr(struct csr *csr, double *x, double *y) {
   vfloat64m2_t vx,vprod,vval;
   vfloat64m1_t vsum;
 
+  size_t vlmax = __riscv_vsetvlmax_e64m2();
+
   for (size_t i = 0; i < nrows; ++i) {
     uint32_t start = row_ptrs[i];
     uint32_t end  = row_ptrs[i + 1];
 
     uint32_t j = start;
 
-    vprod  = __riscv_vfmv_v_f_f64m2(0.0, 8);
+    vprod  = __riscv_vfmv_v_f_f64m2(0.0, vlmax);
     vsum   = __riscv_vfmv_v_f_f64m1(0.0, 1);
 
     while (j < end) {
-      int32_t vl = __riscv_vsetvl_e64m2(end - j);
+      size_t vl = __riscv_vsetvl_e64m2(end - j);
 
       vval = __riscv_vle64_v_f64m2(&vals[j], vl);
 
@@ -58,13 +60,12 @@ void mult_csr(struct csr *csr, double *x, double *y) {
       v_idx = __riscv_vsll_vx_u32m1(v_idx, 3, vl);
       vx = __riscv_vloxei32_v_f64m2(x, v_idx, vl);
 
-      vprod = __riscv_vfmacc_vv_f64m2(vprod, vval, vx, vl);
+      vprod = __riscv_vfmacc_vv_f64m2_tu(vprod, vval, vx, vl);
 
       j += vl;
     }
 
-    int32_t vlr = __riscv_vsetvl_e64m2(nrows);
-    vsum = __riscv_vfredusum_vs_f64m2_f64m1(vprod, vsum, vlr);
+    vsum = __riscv_vfredusum_vs_f64m2_f64m1(vprod, vsum, vlmax);
     y[i] = __riscv_vfmv_f_s_f64m1_f64(vsum);
   }
 
